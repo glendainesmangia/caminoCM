@@ -84,6 +84,35 @@ function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('Conciencia Nutritiva')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
+const API_PUBLICA_ = {
+  apiRegistrar: apiRegistrar,
+  apiLogin: apiLogin,
+  apiSalir: apiSalir,
+  apiCambiarClave: apiCambiarClave,
+  apiInicio: apiInicio,
+  apiEjercicio: apiEjercicio,
+  apiResponder: apiResponder,
+  apiAdminUsuarios: apiAdminUsuarios,
+  apiAdminCrearUsuario: apiAdminCrearUsuario,
+  apiAdminResetClave: apiAdminResetClave,
+  apiAdminActivar: apiAdminActivar
+};
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  try {
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const fn = Object.prototype.hasOwnProperty.call(API_PUBLICA_, body.fn) ? API_PUBLICA_[body.fn] : null;
+    if (!fn) return json_({ ok: false, error: 'Operación no permitida.' });
+    const args = Array.isArray(body.args) ? body.args : [];
+    const data = fn.apply(null, args);
+    return json_({ ok: true, data: data === undefined ? true : data });
+  } catch (err) {
+    const msg = String((err && err.message) || err || 'Algo salió mal. Probá de nuevo.').replace(/^Error:\s*/, '');
+    return json_({ ok: false, error: msg });
+  }
+}
 function ss_() {
   const p = PropertiesService.getScriptProperties();
   const id = p.getProperty('SPREADSHEET_ID');

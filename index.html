@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="es-AR">
 <head>
-<base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Conciencia Nutritiva</title>
@@ -117,13 +116,24 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const num=v=>Number(String(v).trim().replace(',','.'));
 const CAMPOS=[['verduras','Verduras y frutas (1/2 plato)','Tomate, rúcula, mandarina…','#DCE7C4'],['proteina','Proteína (1/4 plato)','Lentejas, tofu, huevo…','#EBD9BF'],['hidrato','Hidrato de carbono (1/4 plato)','Arroz integral, batata, avena…','#E4D3E8'],['grasa','Grasa saludable','Palta, nueces, aceite de oliva…','#BCD0E6'],['complemento','Complemento nutricional','Levadura nutricional, germen de trigo…','#F6C9A8']];
 const MISION=[['productor','Productor o emprendimiento','t'],['localidad','Localidad','t'],['contacto','Contacto o lugar donde le compraste','t'],['practicas','Prácticas agroecológicas que te contó','a'],['alimento','Alimento que comparaste','t'],['unidad','Unidad (kg, atado, docena…)','t'],['precio_agro','Precio agroecológico ($)','n'],['precio_conv','Precio convencional ($)','n'],['comentarios','¿Cómo se comparan en calidad, sabor y origen?','a']];
+const API_URL='https://script.google.com/macros/s/AKfycbxAo9xDLWCjLt1TyiephfvgmFGHE7E5RJBDblF1zkpgOQpxEAeTGBTnRbvlsVQoOvkA/exec';
 let token=null,est=null,ej=null,yo=null,idReset=null,cargas=0;
 try{token=sessionStorage.getItem('cn_t')}catch(e){}
 document.querySelectorAll('img.logo').forEach(i=>i.src=LOGO);
 
-function api(fn,...a){return new Promise(res=>{cargando(1);google.script.run
-  .withSuccessHandler(r=>{cargando(-1);res(r===undefined?true:r)})
-  .withFailureHandler(e=>{cargando(-1);const m=String(e&&e.message||'').replace(/^Error:\s*/,'')||'Algo salió mal. Probá de nuevo.';aviso(m,'err');if(/sesión venció/.test(m))salirLocal();res(null)})[fn](...a)})}
+function api(fn,...a){
+  const errFn=e=>{cargando(-1);let m=String(e&&e.message||e||'').replace(/^Error:\s*/,'')||'Algo salió mal. Probá de nuevo.';if(/Failed to fetch|NetworkError|Load failed/i.test(m))m='No pudimos conectarnos con los datos. Revisá tu conexión o probá en unos minutos.';aviso(m,'err');if(/sesión venció/.test(m))salirLocal();return null};
+  if(typeof google!=='undefined'&&google.script&&google.script.run){
+    return new Promise(res=>{cargando(1);google.script.run
+      .withSuccessHandler(r=>{cargando(-1);res(r===undefined?true:r)})
+      .withFailureHandler(e=>res(errFn(e)))[fn](...a)});
+  }
+  cargando(1);
+  return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a})})
+    .then(r=>{if(!r.ok)throw new Error('No pudimos conectarnos con los datos. Probá en unos minutos.');return r.json()})
+    .then(j=>{if(!j||!j.ok)throw new Error(j&&j.error||'Algo salió mal. Probá de nuevo.');cargando(-1);return j.data===undefined?true:j.data})
+    .catch(e=>errFn(e));
+}
 function cargando(n){cargas=Math.max(0,cargas+n);const c=$('#carga');try{cargas?c.showPopover():c.hidePopover()}catch(e){}}
 function aviso(m,t){const a=$('#avisos'),d=document.createElement('div');d.className='aviso '+(t||'');d.setAttribute('role',t==='err'?'alert':'status');d.textContent=m;a.appendChild(d);try{a.hidePopover()}catch(e){}try{a.showPopover()}catch(e){}setTimeout(()=>d.remove(),4800)}
 function abrirDlg(){const d=$('#dlg');if(!d.open)d.showModal()}
